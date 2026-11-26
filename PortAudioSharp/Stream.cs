@@ -255,12 +255,22 @@ namespace PortAudioSharp
             {
             }
 
-            // Free Unmanaged resources
-            Close();
-            userDataHandle.Free();
-            streamCallback.Free();
-            if (finishedCallback != null)
-                finishedCallback.Free();
+            // Free Unmanaged resources. This also runs from the finalizer of a Stream whose
+            // constructor threw (no stream opened, handles never allocated), and an exception
+            // escaping a finalizer takes the whole process down — so nothing here may throw
+            // on a half-constructed object.
+            if (disposing)
+            {
+                Close();
+            }
+            else
+            {
+                try { Close(); } catch { }
+            }
+            if (userDataHandle.IsAllocated)
+                userDataHandle.Free();
+            streamCallback?.Free();
+            finishedCallback?.Free();
 
             disposed = true;
         }
@@ -594,7 +604,8 @@ namespace PortAudioSharp
             /// </summary>
             public void Free()
             {
-                handle.Free();
+                if (handle.IsAllocated)
+                    handle.Free();
             }
         }
     }
